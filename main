@@ -1,0 +1,42 @@
+import torch
+from models import FinBERT_CNN_Classifier, get_tokenizer
+from rag_pipeline import AuditRAGSystem
+from utils import export_to_csv, plot_confusion_matrix
+
+def main():
+    # 1. Initialize RAG System
+    rag = AuditRAGSystem("audit_report.pdf")
+    rag.initialize_database()
+
+    # 2. Setup FinBERT-CNN for Verification
+    tokenizer = get_tokenizer()
+    model = FinBERT_CNN_Classifier()
+    model.eval()
+
+    # 3. Query and Analyze
+    query = "What are the material liquidity risks for the fiscal year 2025?"
+    results = rag.run_query(query, model_type="gemini")
+    
+    print(f"\nAudit Summary: {results['result']}")
+
+    # 4. Verify & Export
+    final_logs = []
+    for doc in results['source_documents']:
+        inputs = tokenizer(doc.page_content, return_tensors="pt", padding=True, truncation=True, max_length=128)
+        with torch.no_grad():
+            logits = model(inputs['input_ids'], inputs['attention_mask'])
+            pred = torch.argmax(logits, dim=1).item()
+        
+        final_logs.append({
+            "Source_Text": doc.page_content[:100],
+            "Risk_Label": "Risk" if pred == 1 else "Neutral",
+            "Page": doc.metadata.get('page')
+        })
+
+    export_to_csv(final_logs)
+    
+    # Example Visualization
+    plot_confusion_matrix([1, 0, 1], [1, 0, 0]) # Mock data for display
+
+if __name__ == "__main__":
+    main()

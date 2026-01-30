@@ -1,0 +1,23 @@
+# Deep Learning & NLP
+torch
+transformers
+huggingface_hub
+
+# RAG & LLM Integration
+langchain
+langchain-community
+langchain-google-generativeai
+chromadb
+pypdf
+ollama
+
+# Evaluation (RAGAS)
+ragas
+datasets
+
+# Data & Visualization
+pandas
+matplotlib
+seaborn
+scikit-learn
+tqdm

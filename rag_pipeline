@@ -1,0 +1,30 @@
+import os
+from langchain_community.document_loaders import PyPDFLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_community.vectorstores import Chroma
+from langchain_google_generativeai import GoogleGenerativeAIEmbeddings, ChatGoogleGenerativeAI
+from langchain_community.chat_models import ChatOllama
+from langchain.chains import RetrievalQA
+
+class AuditRAGSystem:
+    def __init__(self, pdf_path):
+        self.pdf_path = pdf_path
+        self.embeddings = GoogleGenerativeAIEmbeddings(model="models/embedding-001")
+        self.vector_db = None
+
+    def initialize_database(self):
+        loader = PyPDFLoader(self.pdf_path)
+        docs = loader.load()
+        # Overlap helps detect risks split across sentences (Paper 1 gap)
+        splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+        chunks = splitter.split_documents(docs)
+        self.vector_db = Chroma.from_documents(chunks, self.embeddings, persist_directory="./db")
+
+    def run_query(self, query, model_type="gemini"):
+        llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash") if model_type == "gemini" else ChatOllama(model="llama3.1")
+        qa = RetrievalQA.from_chain_type(
+            llm=llm, 
+            retriever=self.vector_db.as_retriever(search_kwargs={"k": 5}),
+            return_source_documents=True
+        )
+        return qa.invoke({"query": query})

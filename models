@@ -1,0 +1,30 @@
+import torch
+import torch.nn as nn
+from transformers import AutoModel, AutoTokenizer
+
+class FinBERT_CNN_Classifier(nn.Module):
+    """
+    Hybrid Model: FinBERT (Context) + CNN (Local Risk Triggers)
+    """
+    def __init__(self, model_name="ProsusAI/finbert", num_classes=2):
+        super(FinBERT_CNN_Classifier, self).__init__()
+        self.bert = AutoModel.from_pretrained(model_name)
+        
+        # 1D Conv layer: 768 is BERT hidden size. kernel_size=3 for tri-grams.
+        self.conv = nn.Conv1d(in_channels=768, out_channels=128, kernel_size=3, padding=1)
+        self.relu = nn.ReLU()
+        self.pool = nn.AdaptiveMaxPool1d(1)
+        self.dropout = nn.Dropout(0.3)
+        self.fc = nn.Linear(128, num_classes)
+
+    def forward(self, input_ids, attention_mask):
+        outputs = self.bert(input_ids=input_ids, attention_mask=attention_mask)
+        # Permute for CNN: [Batch, Hidden, Seq_Len]
+        x = outputs.last_hidden_state.permute(0, 2, 1)
+        x = self.relu(self.conv(x))
+        x = self.pool(x).squeeze(-1)
+        x = self.dropout(x)
+        return self.fc(x)
+
+def get_tokenizer():
+    return AutoTokenizer.from_pretrained("ProsusAI/finbert")
